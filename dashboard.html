@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Niels Automatiseert — Dashboard</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Syne+Mono&family=Inter:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a38;
+    --accent: #6c63ff;
+    --accent2: #ff6584;
+    --green: #00e5a0;
+    --orange: #ff9f43;
+    --text: #e8e8f0;
+    --muted: #6b6b85;
+    --dim: #3a3a50;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; min-height: 100vh; overflow-x: hidden; }
+
+  body::before { content: ''; position: fixed; inset: 0; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E"); pointer-events: none; z-index: 0; opacity: 0.4; }
+
+  /* LOGIN */
+  #login-screen { position: fixed; inset: 0; background: #0a0a0f; z-index: 9999; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 1.5rem; }
+  #login-screen .logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.4rem; letter-spacing: -0.02em; }
+  #login-screen .logo span { color: var(--accent); }
+  #login-screen .sub { font-family: 'Syne Mono', monospace; font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-top: -1rem; }
+  #pw-input { padding: 0.8rem 1.2rem; background: #111118; border: 1px solid #2a2a38; color: #e8e8f0; font-family: 'Inter', sans-serif; font-size: 0.9rem; border-radius: 6px; width: 260px; outline: none; text-align: center; }
+  #pw-btn { padding: 0.7rem 2rem; background: var(--accent); border: none; color: white; font-family: 'Syne', sans-serif; font-weight: 600; font-size: 0.85rem; border-radius: 6px; cursor: pointer; }
+  #pw-error { color: var(--accent2); font-size: 0.78rem; font-family: 'Syne Mono', monospace; display: none; }
+
+  /* SIDEBAR */
+  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 240px; background: var(--surface); border-right: 1px solid var(--border); z-index: 10; display: flex; flex-direction: column; padding: 2rem 1.5rem; }
+  .sidebar-logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em; margin-bottom: 0.3rem; }
+  .sidebar-logo span { color: var(--accent); }
+  .sidebar-sub { font-family: 'Syne Mono', monospace; font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 2.5rem; }
+  .sidebar-stats { margin-top: auto; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+  .stat-item { margin-bottom: 1rem; }
+  .stat-label { font-family: 'Syne Mono', monospace; font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.2rem; }
+  .stat-value { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.6rem; color: var(--accent); }
+
+  /* MAIN */
+  .main { margin-left: 240px; padding: 2.5rem 2.5rem 4rem; position: relative; z-index: 1; }
+
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2.5rem; }
+  .topbar h1 { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.6rem; letter-spacing: -0.03em; }
+  .topbar h1 span { color: var(--accent); }
+
+  .btn-refresh { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1.2rem; background: var(--surface2); border: 1px solid var(--border); color: var(--text); font-family: 'Inter', sans-serif; font-size: 0.82rem; cursor: pointer; border-radius: 6px; transition: all 0.2s; }
+  .btn-refresh:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-refresh.loading .icon { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* STATS */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2rem; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1.2rem 1.4rem; position: relative; overflow: hidden; animation: fadeUp 0.5s ease both; }
+  .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .stat-card:nth-child(1)::before { background: var(--accent); }
+  .stat-card:nth-child(2)::before { background: var(--green); }
+  .stat-card:nth-child(3)::before { background: var(--orange); }
+  .stat-card:nth-child(4)::before { background: var(--accent2); }
+  .stat-card-label { font-family: 'Syne Mono', monospace; font-size: 0.62rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+  .stat-card-value { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 2rem; line-height: 1; }
+  .stat-card:nth-child(1) .stat-card-value { color: var(--accent); }
+  .stat-card:nth-child(2) .stat-card-value { color: var(--green); }
+  .stat-card:nth-child(3) .stat-card-value { color: var(--orange); }
+  .stat-card:nth-child(4) .stat-card-value { color: var(--accent2); }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+  /* LOADING */
+  .loading-state { text-align: center; padding: 4rem; color: var(--muted); }
+  .loading-dots { display: inline-flex; gap: 0.4rem; margin-top: 1rem; }
+  .loading-dots span { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 1.4s ease-in-out infinite; }
+  .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes pulse { 0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1); } }
+
+  /* KLANT CARD */
+  .klant-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; animation: fadeUp 0.4s ease both; transition: border-color 0.2s; margin-bottom: 1rem; }
+  .klant-card:hover { border-color: var(--accent); }
+
+  .klant-header { display: flex; align-items: center; justify-content: space-between; padding: 1.2rem 1.5rem; cursor: pointer; user-select: none; }
+  .klant-header-left { display: flex; align-items: center; gap: 1rem; }
+  .klant-avatar { width: 40px; height: 40px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1rem; flex-shrink: 0; }
+  .klant-naam { font-family: 'Syne', sans-serif; font-weight: 600; font-size: 0.95rem; margin-bottom: 0.15rem; }
+  .klant-meta { font-family: 'Syne Mono', monospace; font-size: 0.63rem; color: var(--muted); }
+  .klant-badges { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+  .badge { padding: 0.2rem 0.6rem; border-radius: 3px; font-family: 'Syne Mono', monospace; font-size: 0.6rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+  .badge-platform { background: rgba(108,99,255,0.15); color: var(--accent); }
+  .badge-orders { background: rgba(0,229,160,0.12); color: var(--green); }
+  .badge-score { background: rgba(255,159,67,0.15); color: var(--orange); }
+  .badge-budget { background: rgba(255,101,132,0.15); color: var(--accent2); }
+  .expand-icon { color: var(--muted); font-size: 0.8rem; transition: transform 0.3s; margin-left: 1rem; flex-shrink: 0; }
+  .klant-card.open .expand-icon { transform: rotate(180deg); }
+
+  /* DETAIL */
+  .klant-detail { display: none; border-top: 1px solid var(--border); }
+  .klant-card.open .klant-detail { display: block; }
+
+  .detail-tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .tab-btn { padding: 0.75rem 1.2rem; font-family: 'Syne Mono', monospace; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); cursor: pointer; border: none; background: none; transition: all 0.2s; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .tab-content { display: none; padding: 1.5rem; }
+  .tab-content.active { display: block; }
+
+  /* INFO ROWS */
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2rem; }
+  .info-row { display: flex; justify-content: space-between; align-items: baseline; padding: 0.45rem 0; border-bottom: 1px solid var(--border); font-size: 0.8rem; }
+  .info-row:last-child { border-bottom: none; }
+  .info-label { color: var(--muted); flex-shrink: 0; margin-right: 1rem; }
+  .info-value { font-weight: 500; text-align: right; max-width: 60%; word-break: break-word; }
+
+  /* AUTOMATIONS */
+  .auto-item { display: flex; gap: 0.75rem; padding: 0.7rem 0.9rem; margin-bottom: 0.4rem; border-radius: 6px; font-size: 0.8rem; line-height: 1.5; background: var(--surface2); border-left: 3px solid transparent; }
+  .auto-item.hoog { border-left-color: var(--accent2); }
+  .auto-item.mid  { border-left-color: var(--accent); }
+  .auto-item.laag { border-left-color: var(--green); }
+  .auto-prio { font-family: 'Syne Mono', monospace; font-size: 0.58rem; padding: 0.15rem 0.35rem; border-radius: 3px; flex-shrink: 0; height: fit-content; margin-top: 2px; font-weight: 600; }
+  .auto-item.hoog .auto-prio { background: rgba(255,101,132,0.2); color: var(--accent2); }
+  .auto-item.mid  .auto-prio { background: rgba(108,99,255,0.2); color: var(--accent); }
+  .auto-item.laag .auto-prio { background: rgba(0,229,160,0.15); color: var(--green); }
+
+  /* SCORE */
+  .score-wrap { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+  .score-track { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .score-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 2px; }
+  .score-num { font-family: 'Syne Mono', monospace; font-size: 0.75rem; color: var(--accent); min-width: 55px; }
+
+  /* QUOTE */
+  .quote-block { margin-top: 0.75rem; padding: 0.8rem 1rem; border-left: 3px solid var(--green); background: rgba(0,229,160,0.05); font-size: 0.8rem; font-style: italic; color: var(--muted); border-radius: 0 4px 4px 0; }
+  .quote-block.orange { border-left-color: var(--orange); background: rgba(255,159,67,0.05); }
+
+  /* EMPTY */
+  .empty-state { text-align: center; padding: 5rem 2rem; color: var(--muted); }
+  .empty-state .big-icon { font-size: 3rem; margin-bottom: 1rem; }
+  .empty-state h3 { font-family: 'Syne', sans-serif; font-size: 1.1rem; color: var(--text); margin-bottom: 0.5rem; }
+
+  /* SECTION LABEL */
+  .section-label { font-family: 'Syne Mono', monospace; font-size: 0.6rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; margin: 1.2rem 0 0.6rem; }
+  .section-label:first-child { margin-top: 0; }
+
+  @media (max-width: 900px) {
+    .sidebar { display: none; }
+    .main { margin-left: 0; padding: 1.5rem; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .info-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+  <div class="logo">Niels<span>Auto</span></div>
+  <div class="sub">Dashboard — Toegang vereist</div>
+  <input id="pw-input" type="password" placeholder="Wachtwoord..." onkeydown="if(event.key==='Enter')checkPW()">
+  <button id="pw-btn" onclick="checkPW()">Inloggen</button>
+  <div id="pw-error">Fout wachtwoord — probeer opnieuw</div>
+</div>
+
+<aside class="sidebar">
+  <div class="sidebar-logo">Niels<span>Auto</span></div>
+  <div class="sidebar-sub">Dashboard v2.0</div>
+  <div class="sidebar-stats">
+    <div class="stat-item"><div class="stat-label">Inzendingen</div><div class="stat-value" id="sidebar-count">—</div></div>
+    <div class="stat-item"><div class="stat-label">Gem. besparing</div><div class="stat-value" id="sidebar-besparing">—</div></div>
+    <div class="stat-item"><div class="stat-label">Top platform</div><div class="stat-value" style="font-size:1rem;margin-top:0.3rem" id="sidebar-platform">—</div></div>
+    <div class="stat-item"><div class="stat-label">Top frustratie</div><div class="stat-value" style="font-size:0.85rem;margin-top:0.3rem" id="sidebar-frustratie">—</div></div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <h1>Webshop <span>Scans</span></h1>
+    <button class="btn-refresh" id="refresh-btn" onclick="laadData()">
+      <span class="icon">↻</span> Vernieuwen
+    </button>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-card-label">Totaal inzendingen</div><div class="stat-card-value" id="stat-totaal">—</div></div>
+    <div class="stat-card"><div class="stat-card-label">Gem. besparing/week</div><div class="stat-card-value" id="stat-besparing">—</div></div>
+    <div class="stat-card"><div class="stat-card-label">Emails verzameld</div><div class="stat-card-value" id="stat-emails">—</div></div>
+    <div class="stat-card"><div class="stat-card-label">Gem. score</div><div class="stat-card-value" id="stat-score">—</div></div>
+  </div>
+
+  <div id="klanten-container">
+    <div class="loading-state">
+      <div>Scans laden...</div>
+      <div class="loading-dots"><span></span><span></span><span></span></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = 'https://api.sheetbest.com/sheets/35c7f7a2-a10d-4182-a359-8f915ccb811b';
+const WACHTWOORD = 'niels2025';
+
+function checkPW() {
+  if(document.getElementById('pw-input').value === WACHTWOORD) {
+    document.getElementById('login-screen').style.display = 'none';
+    laadData();
+  } else {
+    document.getElementById('pw-error').style.display = 'block';
+    document.getElementById('pw-input').value = '';
+    document.getElementById('pw-input').focus();
+  }
+}
+
+function initialen(naam) {
+  return (naam || '?').split(' ').map(w => w[0]).join('').substring(0,2).toUpperCase();
+}
+
+function berekenAutomations(row) {
+  const ads = (row.ads || '').split(',').map(s => s.trim());
+  const dagelijks = (row.dagelijkse_taken || '').split(',').map(s => s.trim());
+  const frustraties = (row.frustraties || '').split(',').map(s => s.trim());
+  const email_flows = (row.email_flows || '').split(',').map(s => s.trim());
+  const boekhouding = row.boekhouding || '';
+  const koppeling_boek = row.koppeling_boek || '';
+  const voorraad_systeem = row.voorraad_systeem || '';
+  const inkoop_trigger = row.inkoop_trigger || '';
+  const product_toevoegen = row.product_toevoegen || '';
+  const uitverkocht = row.uitverkocht_probleem || '';
+  const ks_berichten = row.ks_berichten || '';
+  const rapportage_tijd = row.rapportage_tijd || '';
+
+  let automations = [];
+
+  if(dagelijks.includes('bestellingen_checken') || frustraties.includes('geen_inzicht')) {
+    automations.push({ prio:'HOOG', cls:'hoog', titel:'📊 Dagelijks omzetrapport', beschrijving:'Elke ochtend automatisch: bestellingen, omzet, top-producten en probleemorders in de inbox.' });
+  }
+  if((koppeling_boek === 'nee' || koppeling_boek === 'ja_deels') && boekhouding && boekhouding !== 'geen' && boekhouding !== 'excel') {
+    automations.push({ prio:'HOOG', cls:'hoog', titel:`🧾 Factuurkoppeling ${boekhouding}`, beschrijving:`Elke bestelling maakt automatisch een factuur aan in ${boekhouding}. Geen handmatig overtypen meer.` });
+  }
+  if(voorraad_systeem === 'excel' || voorraad_systeem === 'handmatig' || inkoop_trigger === 'te_laat' || uitverkocht === 'ja_regelmatig' || uitverkocht === 'ja_soms') {
+    automations.push({ prio:'HOOG', cls:'hoog', titel:'⚠️ Voorraad- en inkoopalert', beschrijving:'Automatische melding bij lage voorraad. Systeem berekent bijbestelmoment op basis van verkoopsnelheid.' });
+  }
+  if(ads.includes('meta') || ads.includes('google')) {
+    automations.push({ prio:'HOOG', cls:'hoog', titel:'📣 Advertentierapport + ROAS alert', beschrijving:'Wekelijks overzicht van campagnes + directe alert als ROAS onder drempel zakt.' });
+  }
+  if(frustraties.includes('systemen') || koppeling_boek === 'nee') {
+    automations.push({ prio:'HOOG', cls:'hoog', titel:'🔗 Systeem-integratie', beschrijving:'Webshop, boekhouding, verzending en CRM koppelen zodat data automatisch doorstroomt.' });
+  }
+  if(dagelijks.includes('emails_beantwoorden') || frustraties.includes('klantenservice') || ks_berichten === '15-30' || ks_berichten === '30+') {
+    automations.push({ prio:'MID', cls:'mid', titel:'💬 Klantenservice automatisering', beschrijving:'Veelgestelde vragen automatisch beantwoorden. Scheelt 30–60 minuten per dag.' });
+  }
+  if(!email_flows.includes('verlaten_winkelmand') || !email_flows.includes('winback')) {
+    automations.push({ prio:'MID', cls:'mid', titel:'✉️ Verlaten winkelmand + win-back', beschrijving:'Automatische herinneringen bij verlaten winkelmand en win-back na 60 dagen. Gemiddeld 10–15% extra omzet.' });
+  }
+  if(product_toevoegen === 'handmatig' || dagelijks.includes('prijzen_aanpassen')) {
+    automations.push({ prio:'MID', cls:'mid', titel:'🏷️ Automatische productupdates', beschrijving:'Producten en prijzen vanuit leveranciersfeed automatisch bijwerken in webshop.' });
+  }
+  if(rapportage_tijd === '1-3u' || rapportage_tijd === '3+') {
+    automations.push({ prio:'MID', cls:'mid', titel:'📅 Automatische maandrapportage', beschrijving:'Volledig PDF-rapport elke maand automatisch: omzet, marge, groei vs vorige maand.' });
+  }
+  if(dagelijks.includes('reviews')) {
+    automations.push({ prio:'MID', cls:'mid', titel:'⭐ Review verzameling', beschrijving:'Automatisch review-verzoek na levering. Negatieve reviews worden eerst intern gemeld.' });
+  }
+  automations.push({ prio:'LAAG', cls:'laag', titel:'📦 Track-and-trace automatisering', beschrijving:'Automatische verzendmelding naar klant. Bij vertraging direct proactief bericht.' });
+  automations.push({ prio:'LAAG', cls:'laag', titel:'💰 Winstmarge dashboard', beschrijving:'Real-time overzicht welke producten de meeste winst opleveren na alle kosten.' });
+
+  return automations;
+}
+
+function renderKlant(row, index) {
+  const automations = berekenAutomations(row);
+  const score = row.automatisering_score || '—';
+  const besparing = row.geschatte_besparing_uren || '—';
+
+  return `
+    <div class="klant-card" id="card-${index}" style="animation-delay:${index*0.05}s">
+      <div class="klant-header" onclick="toggleCard(${index})">
+        <div class="klant-header-left">
+          <div class="klant-avatar">${initialen(row.shop_naam)}</div>
+          <div>
+            <div class="klant-naam">${row.shop_naam || 'Onbekend'}</div>
+            <div class="klant-meta">${row.datum || ''} · ${row.naam || ''} · ${row.email || 'geen email'}</div>
+          </div>
+        </div>
+        <div class="klant-badges">
+          ${row.platform ? `<span class="badge badge-platform">${row.platform}</span>` : ''}
+          ${row.orders_pm ? `<span class="badge badge-orders">${row.orders_pm} orders</span>` : ''}
+          ${score !== '—' ? `<span class="badge badge-score">Score: ${score}</span>` : ''}
+          ${row.budget ? `<span class="badge badge-budget">${row.budget}</span>` : ''}
+          <span class="expand-icon">▼</span>
+        </div>
+      </div>
+
+      <div class="klant-detail">
+        <div class="detail-tabs">
+          <button class="tab-btn active" onclick="switchTab(${index}, 'basis', this)">Bedrijf</button>
+          <button class="tab-btn" onclick="switchTab(${index}, 'operatie', this)">Operatie</button>
+          <button class="tab-btn" onclick="switchTab(${index}, 'systemen', this)">Systemen</button>
+          <button class="tab-btn" onclick="switchTab(${index}, 'marketing', this)">Marketing</button>
+          <button class="tab-btn" onclick="switchTab(${index}, 'pijn', this)">Pijnpunten</button>
+          <button class="tab-btn" onclick="switchTab(${index}, 'plan', this)">Automatiseringsplan</button>
+        </div>
+
+        <!-- TAB: BASIS -->
+        <div class="tab-content active" id="tab-${index}-basis">
+          <div class="info-grid">
+            <div>
+              <div class="section-label">Bedrijfsinfo</div>
+              <div class="info-row"><span class="info-label">Website</span><span class="info-value">${row.website || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Branche</span><span class="info-value">${row.branche || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Platform</span><span class="info-value">${row.platform || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Andere kanalen</span><span class="info-value">${row.kanalen || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Teamgrootte</span><span class="info-value">${row.team_size || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Rol</span><span class="info-value">${row.rol || '—'}</span></div>
+            </div>
+            <div>
+              <div class="section-label">Volume & schaal</div>
+              <div class="info-row"><span class="info-label">Orders/maand</span><span class="info-value">${row.orders_pm || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Gem. orderwaarde</span><span class="info-value">${row.order_waarde || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Seizoen</span><span class="info-value">${row.seizoen || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Retourratio</span><span class="info-value">${row.retour_ratio || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Assortiment</span><span class="info-value">${row.assortiment || '—'}</span></div>
+              <div class="section-label" style="margin-top:1rem">Contact</div>
+              <div class="info-row"><span class="info-label">Telefoon</span><span class="info-value">${row.telefoon || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Budget/mnd</span><span class="info-value">${row.budget || '—'}</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: OPERATIE -->
+        <div class="tab-content" id="tab-${index}-operatie">
+          <div class="info-grid">
+            <div>
+              <div class="section-label">Dagelijkse werkdag</div>
+              <div class="info-row"><span class="info-label">Uren handmatig/week</span><span class="info-value">${row.uren_pw || '—'}u → besparing ~${besparing}u</span></div>
+              <div class="info-row"><span class="info-label">Dagelijkse taken</span><span class="info-value">${row.dagelijkse_taken || '—'}</span></div>
+              <div class="info-row"><span class="info-label">KS berichten/dag</span><span class="info-value">${row.ks_berichten || '—'}</span></div>
+              <div class="info-row"><span class="info-label">KS kanalen</span><span class="info-value">${row.ks_kanalen || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Bevestigingsmails</span><span class="info-value">${row.bevestiging_mail || '—'}</span></div>
+            </div>
+            <div>
+              <div class="section-label">Voorraad & inkoop</div>
+              <div class="info-row"><span class="info-label">Voorraadsysteem</span><span class="info-value">${row.voorraad_systeem || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Inkoop trigger</span><span class="info-value">${row.inkoop_trigger || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Prijslijst formaat</span><span class="info-value">${row.prijslijst_formaat || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Producten toevoegen</span><span class="info-value">${row.product_toevoegen || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Uitverkocht probleem</span><span class="info-value">${row.uitverkocht_probleem || '—'}</span></div>
+            </div>
+          </div>
+          ${row.werkdag_start ? `<div class="section-label" style="margin-top:1rem">Hoe begint hun dag</div><div class="quote-block orange">${row.werkdag_start}</div>` : ''}
+          ${row.haat_taak ? `<div class="section-label" style="margin-top:1rem">Liefst nooit meer doen</div><div class="quote-block">${row.haat_taak}</div>` : ''}
+        </div>
+
+        <!-- TAB: SYSTEMEN -->
+        <div class="tab-content" id="tab-${index}-systemen">
+          <div class="info-grid">
+            <div>
+              <div class="section-label">Tools & koppelingen</div>
+              <div class="info-row"><span class="info-label">Boekhouding</span><span class="info-value">${row.boekhouding || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Koppeling boek</span><span class="info-value">${row.koppeling_boek || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Verzending</span><span class="info-value">${row.verzending || '—'}</span></div>
+              <div class="info-row"><span class="info-label">E-mailtool</span><span class="info-value">${row.email_tool || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Analytics</span><span class="info-value">${row.analytics || '—'}</span></div>
+            </div>
+            <div>
+              <div class="section-label">Data & rapportage</div>
+              <div class="info-row"><span class="info-label">Cijfers frequentie</span><span class="info-value">${row.cijfers_frequentie || '—'}</span></div>
+              <div class="info-row"><span class="info-label">KPIs gevolgd</span><span class="info-value">${row.kpis || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Rapportage tijd</span><span class="info-value">${row.rapportage_tijd || '—'}</span></div>
+            </div>
+          </div>
+          ${row.excel_gebruik ? `<div class="section-label" style="margin-top:1rem">Excel/Sheets gebruik</div><div class="quote-block orange">${row.excel_gebruik}</div>` : ''}
+          ${row.gemiste_cijfers ? `<div class="section-label" style="margin-top:1rem">Gemiste cijfers</div><div class="quote-block">${row.gemiste_cijfers}</div>` : ''}
+        </div>
+
+        <!-- TAB: MARKETING -->
+        <div class="tab-content" id="tab-${index}-marketing">
+          <div class="info-grid">
+            <div>
+              <div class="section-label">Advertenties</div>
+              <div class="info-row"><span class="info-label">Platforms</span><span class="info-value">${row.ads || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Hoe checken</span><span class="info-value">${row.ads_check || '—'}</span></div>
+              <div class="info-row"><span class="info-label">ROAS kennis</span><span class="info-value">${row.roas_kennis || '—'}</span></div>
+            </div>
+            <div>
+              <div class="section-label">E-mail marketing</div>
+              <div class="info-row"><span class="info-label">Tool</span><span class="info-value">${row.email_tool || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Actieve flows</span><span class="info-value">${row.email_flows || 'Geen'}</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: PIJNPUNTEN -->
+        <div class="tab-content" id="tab-${index}-pijn">
+          <div class="info-grid">
+            <div>
+              <div class="section-label">Frustraties</div>
+              <div class="info-row"><span class="info-label">Hoofdproblemen</span><span class="info-value">${row.frustraties || '—'}</span></div>
+              <div class="section-label" style="margin-top:1rem">Doelen</div>
+              <div class="info-row"><span class="info-label">6-maands doel</span><span class="info-value">${row.doel || '—'}</span></div>
+              <div class="info-row"><span class="info-label">Technisch niveau</span><span class="info-value">${row.tech || '—'}</span></div>
+            </div>
+            <div>
+              <div class="section-label">Eerdere pogingen</div>
+              <div class="info-row"><span class="info-label">Al geprobeerd</span><span class="info-value">${row.eerdere_automatisering || 'Nee'}</span></div>
+            </div>
+          </div>
+          ${row.top1_automatisering ? `<div class="section-label" style="margin-top:1rem">Top 1 automatisering die ze willen</div><div class="quote-block">${row.top1_automatisering}</div>` : ''}
+          ${row.gevolg_geen_oplossing ? `<div class="section-label" style="margin-top:1rem">Gevolg als niks verandert</div><div class="quote-block orange">${row.gevolg_geen_oplossing}</div>` : ''}
+          ${row.succes_def ? `<div class="section-label" style="margin-top:1rem">Succesdefinitie</div><div class="quote-block">"${row.succes_def}"</div>` : ''}
+          ${row.overig ? `<div class="section-label" style="margin-top:1rem">Overig</div><div class="quote-block orange">${row.overig}</div>` : ''}
+        </div>
+
+        <!-- TAB: PLAN -->
+        <div class="tab-content" id="tab-${index}-plan">
+          <div class="score-wrap">
+            <div class="score-track"><div class="score-fill" style="width:${score}%"></div></div>
+            <div class="score-num">Score: ${score}/100 · Besparing: ~${besparing}u/week</div>
+          </div>
+          ${automations.map(a => `
+            <div class="auto-item ${a.cls}">
+              <span class="auto-prio">${a.prio}</span>
+              <div><strong style="font-size:0.82rem">${a.titel}</strong><br>
+              <span style="color:var(--muted);font-size:0.77rem">${a.beschrijving}</span></div>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function toggleCard(index) {
+  document.getElementById('card-' + index).classList.toggle('open');
+}
+
+function switchTab(index, tabName, btn) {
+  const card = document.getElementById('card-' + index);
+  card.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  card.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(`tab-${index}-${tabName}`).classList.add('active');
+}
+
+async function laadData() {
+  const btn = document.getElementById('refresh-btn');
+  btn.classList.add('loading');
+
+  try {
+    const res = await fetch(API);
+    const data = await res.json();
+    const rijen = data.filter(r => r.shop_naam);
+
+    // Stats
+    document.getElementById('stat-totaal').textContent = rijen.length;
+    document.getElementById('sidebar-count').textContent = rijen.length;
+    document.getElementById('stat-emails').textContent = rijen.filter(r => r.email).length;
+
+    const scores = rijen.map(r => parseInt(r.automatisering_score || 0)).filter(s => s > 0);
+    const gemScore = scores.length ? Math.round(scores.reduce((a,b) => a+b, 0) / scores.length) : 0;
+    document.getElementById('stat-score').textContent = gemScore || '—';
+
+    const besparingen = rijen.map(r => parseInt(r.geschatte_besparing_uren || 0)).filter(b => b > 0);
+    const gemBesparing = besparingen.length ? Math.round(besparingen.reduce((a,b) => a+b, 0) / besparingen.length) : 0;
+    document.getElementById('stat-besparing').textContent = gemBesparing ? gemBesparing + 'u' : '—';
+    document.getElementById('sidebar-besparing').textContent = gemBesparing ? gemBesparing + 'u' : '—';
+
+    const platTelling = {};
+    rijen.forEach(r => { if(r.platform) platTelling[r.platform] = (platTelling[r.platform]||0)+1; });
+    const topPlat = Object.entries(platTelling).sort((a,b) => b[1]-a[1])[0];
+    document.getElementById('sidebar-platform').textContent = topPlat ? topPlat[0] : '—';
+
+    const frustTelling = {};
+    rijen.forEach(r => { (r.frustraties || '').split(',').forEach(f => { f = f.trim(); if(f) frustTelling[f] = (frustTelling[f]||0)+1; }); });
+    const topFrust = Object.entries(frustTelling).sort((a,b) => b[1]-a[1])[0];
+    document.getElementById('sidebar-frustratie').textContent = topFrust ? topFrust[0].replace(/_/g,' ') : '—';
+
+    const container = document.getElementById('klanten-container');
+    if(rijen.length === 0) {
+      container.innerHTML = `<div class="empty-state"><div class="big-icon">📭</div><h3>Nog geen inzendingen</h3><p>Stuur de vragenlijst naar je eerste klant!</p></div>`;
+    } else {
+      container.innerHTML = rijen.reverse().map((r, i) => renderKlant(r, i)).join('');
+    }
+  } catch(err) {
+    document.getElementById('klanten-container').innerHTML = `<div class="empty-state"><div class="big-icon">⚠️</div><h3>Kon data niet laden</h3><p>Controleer je internet en probeer opnieuw.</p></div>`;
+  }
+
+  btn.classList.remove('loading');
+}
+</script>
+</body>
+</html>
